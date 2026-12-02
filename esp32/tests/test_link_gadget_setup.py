@@ -187,6 +187,7 @@ TOKEN_ONLY = r"""
 #include "link_pairing.h"
 #include "mg_token_proof.h"
 #define CONFIG_MUSE_GADGET_BLE_AUDIO 1
+#define CONFIG_MUSE_ENABLED 1   /* a first setup forgets what was set by hand (owner_change_forget()) */
 #define TAG "app"
 static void log_sink(const char *fmt, ...) { (void)fmt; }
 #define ESP_LOGI(tag, ...) log_sink(__VA_ARGS__)
@@ -390,8 +391,8 @@ static void set_up_first(link_wifi_mode_t m) {
     reset();
     run();
     assert(nevents == 1 && !strcmp(events[0], "auth_ok+committed") && !journal_open);
-    assert(owner_forgets == 0);   /* a first setup changes no owner */
-    stops = setup_changes = fresh = nevents = 0;
+    assert(owner_forgets == 1 && owner_forget_kept_phone);   /* what was set by hand before it goes */
+    stops = setup_changes = fresh = nevents = owner_forgets = 0;
 }
 static void assert_first_setup(const char *when) {
     if (!get("access_token") || strcmp(get("access_token"), "@ACCESS@") || strcmp(get("refresh_token"), "refresh-token")
@@ -420,6 +421,15 @@ int main(void) {
     assert(stops == 1 && setup_changes == 1 && fresh == 1);
     assert(passcode_forgets == 1);   /* a completed setup erases the passcode */
     assert(image_commits == 1 && !strcmp(get("bound_vm_id"), "vm-first"));   /* before the commit, with it */
+    /* A first setup also forgets the Muse server, VM and token set by hand and the other phones' bonds (phone
+     * setup on the unset gadget), the setting-up phone's kept, with no owner-change mark. */
+    assert(owner_forgets == 1 && owner_forget_kept_phone && !get(OWNER_WIPE_KEY));
+    /* Their erase failed: the setup fails and leaves nothing. */
+    reset();
+    owner_forget_fails = true;
+    run();
+    assert(nevents == 1 && !strcmp(events[0], "fail:error_storage") && count() == 0 && !stops);
+    assert(!config_setup_complete() && passcode_forgets == 0);
 
     /* No Wi-Fi at all: no endpoints or username. */
     mode = LINK_WIFI_NONE;
