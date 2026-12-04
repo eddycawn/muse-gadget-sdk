@@ -199,8 +199,9 @@ static void update_tileview_swipe(void)
 
 #if CONFIG_MI_HOME_ENABLE
 #include "mi_home.h"
-static lv_obj_t *s_mi_home;     /* mi-gadget: Casa, between the face and Settings */
-#define MI_HOME_TILES 1
+static lv_obj_t *s_mi_home;     /* mi-gadget: Casa (focos), right of the face */
+static lv_obj_t *s_mi_plugs;    /* mi-gadget: Enchufes (Tuya), between Casa and Settings */
+#define MI_HOME_TILES 2
 #else
 #define MI_HOME_TILES 0
 #endif
@@ -211,6 +212,7 @@ static void tile_changed_cb(lv_event_t *e)
     s_face_active = (lv_tileview_get_tile_active(tv) == s_face);
 #if CONFIG_MI_HOME_ENABLE
     mi_home_set_visible(lv_tileview_get_tile_active(tv) == s_mi_home);
+    mi_plugs_set_visible(lv_tileview_get_tile_active(tv) == s_mi_plugs);
 #endif
 #if CONFIG_MUSE_LATEST_REPLY
     muse_latest_reply_set_visible(lv_tileview_get_tile_active(tv) == muse_latest_reply_tile());
@@ -250,7 +252,7 @@ static lv_obj_t *s_settings;
 static lv_obj_t *s_status;     /* the Status page, one swipe right of the home */
 /* Page dots, at most: the latest reply (CONFIG_MUSE_LATEST_REPLY), Status
  * (the v1.0 home), the face or home, Settings; s_ndots of them are made. */
-#define PAGE_DOTS 4
+#define PAGE_DOTS (4 + MI_HOME_TILES)
 static lv_obj_t *s_dots[PAGE_DOTS];
 static int s_ndots;
 /* The v1.0 home: the reference layout on every full-layout touch
@@ -1995,11 +1997,13 @@ static void build_screen(void)
 #if CONFIG_MUSE_LATEST_REPLY
 #if CONFIG_MI_HOME_ENABLE
         s_mi_home = lv_tileview_add_tile(s_tv, s_home ? 3 : 2, 0, LV_DIR_HOR);
+        s_mi_plugs = lv_tileview_add_tile(s_tv, (s_home ? 3 : 2) + 1, 0, LV_DIR_HOR);
 #endif
         s_settings = lv_tileview_add_tile(s_tv, (s_home ? 3 : 2) + MI_HOME_TILES, 0, LV_DIR_LEFT);
 #else
 #if CONFIG_MI_HOME_ENABLE
         s_mi_home = lv_tileview_add_tile(s_tv, s_home ? 2 : 1, 0, LV_DIR_HOR);
+        s_mi_plugs = lv_tileview_add_tile(s_tv, (s_home ? 2 : 1) + 1, 0, LV_DIR_HOR);
 #endif
         s_settings = lv_tileview_add_tile(s_tv, (s_home ? 2 : 1) + MI_HOME_TILES, 0, LV_DIR_LEFT);
 #endif
@@ -2088,6 +2092,9 @@ static void build_screen(void)
     s_muse_y = s_big_y;
     lv_obj_add_flag(s_canvas, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(s_canvas, on_canvas_clicked, LV_EVENT_CLICKED, NULL);
+#if CONFIG_MI_HOME_ENABLE
+    mi_home_add_logo(face);   /* mi-gadget: logo chico arriba de Koko */
+#endif
     if (muse_board->touch && muse_board->audio_init && !s_home) {   /* not on the v1.0 home: see build_screen's face */
         lv_obj_add_event_cb(s_canvas, on_volume_swipe, LV_EVENT_ALL, NULL);
     }
@@ -2795,7 +2802,7 @@ static void build_overlays(void)
 #else
     const int latest = 0;
 #endif
-    s_ndots = s_tv ? latest + (s_home ? 3 : 2) : 0;
+    s_ndots = s_tv ? latest + (s_home ? 3 : 2) + MI_HOME_TILES : 0;
     muse_home_geom_t dg;
     muse_home_geom(s_w, s_h, muse_board->round, muse_board->corner_px, &dg);
     for (int i = 0; i < s_ndots; i++) {
@@ -3138,7 +3145,14 @@ static void update_chrome(float now)
         bool locked = muse_passcode_ui_locked_face();   /* locked: no Status, Settings or menus */
         s_swipe_enabled = (!page || !subpage) && !muse_home_holding() && !call && !locked;
         update_tileview_swipe();   /* nor while the screen mic, a volume swipe or a toggled note holds it */
-        int dot = page ? s_ndots - 1 : active == s_face ? s_ndots - 2 : active == s_status ? s_ndots - 3 : 0;
+        /* mi-gadget: Casa and Enchufes sit between the face and Settings. */
+        int mi = 0;
+#if CONFIG_MI_HOME_ENABLE
+        mi = active == s_mi_plugs ? 1 : active == s_mi_home ? 2 : 0;
+#endif
+        int side = s_ndots - 1 - MI_HOME_TILES;   /* the face's dot */
+        int dot = page ? s_ndots - 1 : mi ? s_ndots - 1 - mi : active == s_face ? side
+                  : active == s_status ? side - 1 : 0;
         bool bench = muse_home_bench_shown();   /* the "Bench" mark takes their place */
         int shown = dot * 2 + (page && subpage) + (locked ? 8 : 0) + (bench ? 16 : 0);
         if (shown != s_shown_page) {
@@ -4315,6 +4329,9 @@ esp_err_t muse_ui_start(void)
         muse_status_build(s_status);
     }
 #if CONFIG_MI_HOME_ENABLE
+    if (s_mi_plugs) {
+        mi_plugs_build(s_mi_plugs);
+    }
     if (s_mi_home) {
         mi_home_build(s_mi_home);
     }

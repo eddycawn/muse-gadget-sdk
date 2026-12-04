@@ -319,6 +319,28 @@ void mi_home_build(lv_obj_t *tile)
     ESP_LOGI(TAG, "pantalla Casa lista (%dx%d, rueda %d-%d)", s_w, s_w, s_r_in, s_r_out);
 }
 
+/* Definido en private/mi_logo.c, que no se versiona: sin él, no hay logo. */
+#if MI_HOME_HAS_LOGO
+extern const lv_image_dsc_t mi_logo;
+#endif
+
+void mi_home_add_logo(lv_obj_t *face)
+{
+#if !MI_HOME_HAS_LOGO
+    (void)face;
+#else
+    lv_obj_t *img = lv_image_create(face);
+    lv_image_set_src(img, &mi_logo);
+    /* A8: se pinta con el color de recolor; el gris claro de los tatuajes de Koko. */
+    lv_obj_set_style_image_recolor(img, lv_color_hex(0xCFC6B8), 0);
+    lv_obj_set_style_image_recolor_opa(img, LV_OPA_COVER, 0);
+    lv_obj_set_style_image_opa(img, LV_OPA_80, 0);
+    lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(img, LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_obj_align(img, LV_ALIGN_TOP_MID, 0, 14);
+#endif
+}
+
 void mi_home_set_visible(bool visible)
 {
     if (!s_sync) return;

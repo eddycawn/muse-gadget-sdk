@@ -9,4 +9,14 @@ menu "mi-gadget: pantalla Casa (focos WiZ)"
             brillo y atajos para los focos WiZ de la red (UDP 38899, directo
             desde la placa con el núcleo de components/mi_lan).
 
+    config MI_HOME_TUYA_URL
+        string "Worker con /tuya para la página Enchufes"
+        depends on MI_HOME_ENABLE
+        default ""
+        help
+            Base del Worker (tools/mi-gadget/tts-worker), por ejemplo
+            https://mi-tts.<subdominio>.workers.dev. Usa el mismo token que la
+            voz (CONFIG_MI_TTS_TOKEN). Vacío: sin página Enchufes funcional.
+            Va en esp32/sdkconfig.secrets (ignorado por git).
+
 endmenu
