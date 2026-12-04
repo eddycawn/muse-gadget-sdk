@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "esp_crt_bundle.h"
 #include "esp_heap_caps.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
@@ -30,7 +31,7 @@ static const char *TAG = "mi_tts";
 
 #define SB_BYTES (96 * 1024)     /* ~16 s de MP3 a 48 kbps: el decodificador va más rápido */
 #define CHUNK 2048
-#define STACK_BYTES (6 * 1024)
+#define STACK_BYTES (12 * 1024) /* el handshake TLS (mbedTLS) necesita más que HTTP plano */
 #define MAX_TEXT (4 * 1024)      /* el servidor recorta a 4000 caracteres igual */
 
 struct mi_tts_job {
@@ -100,6 +101,9 @@ static void worker(void *arg)
             .timeout_ms = CONFIG_MI_TTS_TIMEOUT_MS,
             .buffer_size = CHUNK,
             .disable_auto_redirect = true,
+            /* https:// (p. ej. el Worker de Cloudflare): se valida con el
+             * paquete de CAs de ESP-IDF; http:// lo ignora. */
+            .crt_bundle_attach = esp_crt_bundle_attach,
         };
         c = esp_http_client_init(&cfg);
     }

@@ -16,8 +16,11 @@ menu "mi-gadget: voz de las respuestas (TTS local)"
         string "URL del servidor TTS"
         default ""
         help
-            Por ejemplo http://192.168.1.50:5002/tts (la IP de tu Mac). Va en
-            esp32/sdkconfig.secrets (ignorado por git): es una IP de tu red.
+            Servidor en tu red: http://192.168.1.50:5002/tts (la IP de tu Mac,
+            tools/mi-gadget/tts_server.py). Desde cualquier red: el Worker de
+            Cloudflare, https://mi-tts.<subdominio>.workers.dev/tts
+            (tools/mi-gadget/tts-worker; https se valida con el paquete de CAs).
+            Va en esp32/sdkconfig.secrets (ignorado por git).
 
     config MI_TTS_VOICE
         string "Voz de Edge TTS"
