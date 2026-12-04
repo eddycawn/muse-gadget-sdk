@@ -1,0 +1,13 @@
+# Overlay personal de mi-gadget (Waveshare ESP32-S3-Touch-AMOLED-1.75C, perfil s3).
+# Versionado en la rama mi-gadget. NUNCA poner aquí el SDK token, la URL ni el token del
+# servidor TTS: viven en esp32/sdkconfig.secrets (ignorado por git).
+# Se aplica sobre build-muse-waveshare-s3-175c/sdkconfig con tools/mi-gadget/apply-overlay.sh.
+
+# Llamadas de voz en vivo: desactivadas. Mi VM responde HTTP 404 a POST /voice/realtime
+# (2026-12-03, NOTAS.md). Volver a probar cuando Meta las habilite.
+# CONFIG_MUSE_REALTIME_VOICE is not set
+
+# Voz de las respuestas con Edge TTS local (components/mi_tts, tools/mi-gadget/tts_server.py).
+CONFIG_MI_TTS_ENABLE=y
+CONFIG_MI_TTS_VOICE="es-MX-DaliaNeural"
+CONFIG_MI_TTS_TIMEOUT_MS=8000
