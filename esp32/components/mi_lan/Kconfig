@@ -1,0 +1,28 @@
+menu "mi-gadget: UDP a la red local para Muse (lan.udp)"
+
+    config MI_LAN_UDP_ENABLE
+        bool "Comando lan.udp: Muse manda UDP a la LAN a través de la placa"
+        default n
+        help
+            La VM de Muse no puede abrir sockets UDP hacia la casa. Con esto, la
+            placa ofrece el comando lan.udp: manda un datagrama a un equipo de su
+            subred (o al broadcast de la subred) en un puerto permitido y devuelve
+            las respuestas. Se engancha por el punto de extensión de comandos de
+            producto (PRODUCT_CONTROL_COMPONENT).
+
+    if MI_LAN_UDP_ENABLE
+
+    config MI_LAN_UDP_PORTS
+        string "Puertos UDP permitidos (separados por comas)"
+        default "38899"
+        help
+            38899 = focos WiZ. Cualquier otro puerto se rechaza.
+
+    config MI_LAN_UDP_MAX_TIMEOUT_MS
+        int "Espera máxima de respuestas (ms)"
+        range 100 5000
+        default 3000
+
+    endif
+
+endmenu

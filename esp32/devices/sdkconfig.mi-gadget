@@ -11,3 +11,8 @@
 CONFIG_MI_TTS_ENABLE=y
 CONFIG_MI_TTS_VOICE="es-MX-DaliaNeural"
 CONFIG_MI_TTS_TIMEOUT_MS=8000
+
+# lan.udp: Muse manda UDP a la LAN por la placa (components/mi_lan). Solo focos WiZ.
+CONFIG_MI_LAN_UDP_ENABLE=y
+CONFIG_MI_LAN_UDP_PORTS="38899"
+CONFIG_MI_LAN_UDP_MAX_TIMEOUT_MS=3000

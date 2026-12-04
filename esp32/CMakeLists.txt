@@ -13,6 +13,13 @@
 # limitations under the License.
 
 cmake_minimum_required(VERSION 3.16)
+# mi-gadget: comandos de producto propios (components/mi_lan: lan.udp). Sin
+# CONFIG_MI_LAN_UDP_ENABLE no registran ni atienden nada. Un -D explícito gana.
+if(NOT DEFINED PRODUCT_CONTROL_COMPONENT)
+    set(PRODUCT_CONTROL_COMPONENT mi_lan)
+    set(PRODUCT_CONTROL_EXTENSION_HEADER "mi_lan_control.h")
+    set(PRODUCT_CONTROL_EXTENSION_IMPL "mi_lan_control_impl.inc")
+endif()
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/project.cmake")
 project(muse-gadget)
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/validate_config.cmake")
