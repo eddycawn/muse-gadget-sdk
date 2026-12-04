@@ -33,7 +33,23 @@ as the Home Link device. It does not use the WiZ cloud or app account.
 
 Read and follow the Home Link networking and safety rules in `~/docs/devices/home_link.md`.
 
-- Unicast UDP goes through the device's NAPT. A reply only gets back from the address and
+Pick the transport first:
+
+- **`lan.udp` device command (preferred when listed).** If the Home Link device's
+  `link.register` lists `lan.udp`, use it for every request: the device sends the datagram on
+  its own LAN and returns the replies, so it works even when your environment cannot open UDP
+  sockets (`Operation not permitted`) or has no route to the home network.
+  - Unicast: `lan.udp {"host": "<light-ip>", "port": 38899, "payload": "<JSON request as a
+    string>"}`.
+  - Discovery: `lan.udp {"broadcast": true, "port": 38899, "payload":
+    "{\"method\":\"getPilot\",\"params\":{}}", "timeout_ms": 2000}`.
+  - Result: `{"ok": true, "to": "ip:port", "replies": [{"from": "ip:38899", "payload":
+    "<reply JSON as a string>"}]}`. Parse each `payload` as JSON. An empty `replies` list
+    means no answer within `timeout_ms` (default 1500, max 3000).
+  - It refuses hosts outside the device's subnet and ports other than the allowed ones
+    (`ok: false`, `error.code` `refused`); do not retry those.
+- **Direct UDP sockets** (only if your environment can reach the LAN through the tunnel).
+  Unicast UDP goes through the device's NAPT. A reply only gets back from the address and
   port last sent to from that source port, so use **one source port per light**, or send the
   broadcast from a port and keep using that relay port for the replies while it lives (120 s
   after the last send).
