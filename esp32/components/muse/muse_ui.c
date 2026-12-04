@@ -199,12 +199,13 @@ static void update_tileview_swipe(void)
 
 #if CONFIG_MI_HOME_ENABLE
 #include "mi_home.h"
-static lv_obj_t *s_mi_home;     /* mi-gadget: Casa (focos), right of the face */
+static lv_obj_t *s_mi_today;    /* mi-gadget: Hoy (clima y resumen de Muse), right of the face */
+static lv_obj_t *s_mi_home;     /* mi-gadget: Casa (focos), right of Hoy */
 static lv_obj_t *s_mi_plugs;    /* mi-gadget: Enchufes (Tuya), right of Casa */
 static lv_obj_t *s_mi_tv;       /* mi-gadget: TV (Fire TV), right of Enchufes */
 static lv_obj_t *s_mi_lupa;     /* mi-gadget: Lupa (infrared), between TV and Settings */
 static lv_obj_t *s_mi_logo;     /* mi-gadget: personal logo under Muse's feet */
-#define MI_HOME_TILES 4
+#define MI_HOME_TILES 5
 #else
 #define MI_HOME_TILES 0
 #endif
@@ -214,6 +215,7 @@ static void tile_changed_cb(lv_event_t *e)
     lv_obj_t *tv = lv_event_get_target(e);
     s_face_active = (lv_tileview_get_tile_active(tv) == s_face);
 #if CONFIG_MI_HOME_ENABLE
+    mi_today_set_visible(lv_tileview_get_tile_active(tv) == s_mi_today);
     mi_home_set_visible(lv_tileview_get_tile_active(tv) == s_mi_home);
     mi_plugs_set_visible(lv_tileview_get_tile_active(tv) == s_mi_plugs);
     mi_tv_set_visible(lv_tileview_get_tile_active(tv) == s_mi_tv);
@@ -2000,18 +2002,20 @@ static void build_screen(void)
         lv_obj_set_style_bg_opa(s_face, LV_OPA_COVER, 0);
 #if CONFIG_MUSE_LATEST_REPLY
 #if CONFIG_MI_HOME_ENABLE
-        s_mi_home = lv_tileview_add_tile(s_tv, s_home ? 3 : 2, 0, LV_DIR_HOR);
-        s_mi_plugs = lv_tileview_add_tile(s_tv, (s_home ? 3 : 2) + 1, 0, LV_DIR_HOR);
-        s_mi_tv = lv_tileview_add_tile(s_tv, (s_home ? 3 : 2) + 2, 0, LV_DIR_HOR);
-        s_mi_lupa = lv_tileview_add_tile(s_tv, (s_home ? 3 : 2) + 3, 0, LV_DIR_HOR);
+        s_mi_today = lv_tileview_add_tile(s_tv, s_home ? 3 : 2, 0, LV_DIR_HOR);
+        s_mi_home = lv_tileview_add_tile(s_tv, (s_home ? 3 : 2) + 1, 0, LV_DIR_HOR);
+        s_mi_plugs = lv_tileview_add_tile(s_tv, (s_home ? 3 : 2) + 2, 0, LV_DIR_HOR);
+        s_mi_tv = lv_tileview_add_tile(s_tv, (s_home ? 3 : 2) + 3, 0, LV_DIR_HOR);
+        s_mi_lupa = lv_tileview_add_tile(s_tv, (s_home ? 3 : 2) + 4, 0, LV_DIR_HOR);
 #endif
         s_settings = lv_tileview_add_tile(s_tv, (s_home ? 3 : 2) + MI_HOME_TILES, 0, LV_DIR_LEFT);
 #else
 #if CONFIG_MI_HOME_ENABLE
-        s_mi_home = lv_tileview_add_tile(s_tv, s_home ? 2 : 1, 0, LV_DIR_HOR);
-        s_mi_plugs = lv_tileview_add_tile(s_tv, (s_home ? 2 : 1) + 1, 0, LV_DIR_HOR);
-        s_mi_tv = lv_tileview_add_tile(s_tv, (s_home ? 2 : 1) + 2, 0, LV_DIR_HOR);
-        s_mi_lupa = lv_tileview_add_tile(s_tv, (s_home ? 2 : 1) + 3, 0, LV_DIR_HOR);
+        s_mi_today = lv_tileview_add_tile(s_tv, s_home ? 2 : 1, 0, LV_DIR_HOR);
+        s_mi_home = lv_tileview_add_tile(s_tv, (s_home ? 2 : 1) + 1, 0, LV_DIR_HOR);
+        s_mi_plugs = lv_tileview_add_tile(s_tv, (s_home ? 2 : 1) + 2, 0, LV_DIR_HOR);
+        s_mi_tv = lv_tileview_add_tile(s_tv, (s_home ? 2 : 1) + 3, 0, LV_DIR_HOR);
+        s_mi_lupa = lv_tileview_add_tile(s_tv, (s_home ? 2 : 1) + 4, 0, LV_DIR_HOR);
 #endif
         s_settings = lv_tileview_add_tile(s_tv, (s_home ? 2 : 1) + MI_HOME_TILES, 0, LV_DIR_LEFT);
 #endif
@@ -3165,10 +3169,11 @@ static void update_chrome(float now)
         bool locked = muse_passcode_ui_locked_face();   /* locked: no Status, Settings or menus */
         s_swipe_enabled = (!page || !subpage) && !muse_home_holding() && !call && !locked;
         update_tileview_swipe();   /* nor while the screen mic, a volume swipe or a toggled note holds it */
-        /* mi-gadget: Casa, Enchufes, TV and Lupa sit between the face and Settings. */
+        /* mi-gadget: Hoy, Casa, Enchufes, TV and Lupa sit between the face and Settings. */
         int mi = 0;
 #if CONFIG_MI_HOME_ENABLE
-        mi = active == s_mi_lupa ? 1 : active == s_mi_tv ? 2 : active == s_mi_plugs ? 3 : active == s_mi_home ? 4 : 0;
+        mi = active == s_mi_lupa ? 1 : active == s_mi_tv ? 2 : active == s_mi_plugs ? 3 : active == s_mi_home ? 4
+             : active == s_mi_today ? 5 : 0;
 #endif
         int side = s_ndots - 1 - MI_HOME_TILES;   /* the face's dot */
         int dot = page ? s_ndots - 1 : mi ? s_ndots - 1 - mi : active == s_face ? side
@@ -4360,6 +4365,11 @@ esp_err_t muse_ui_start(void)
     }
     if (s_mi_home) {
         mi_home_build(s_mi_home);
+    }
+    if (s_mi_today) {
+        /* Hoy le pide el resumen a Muse con un turno de texto y lee la respuesta del eco de consola. */
+        mi_today_build(s_mi_today, muse_hatch_text_turn);
+        muse_hatch_console_set_tap(mi_today_chat_event);
     }
 #endif
     if (s_settings) {

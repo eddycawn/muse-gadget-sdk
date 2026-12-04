@@ -1,6 +1,6 @@
 # mi-gadget: pantalla "Casa" (focos WiZ directo desde la placa). Vacía sin CONFIG_MI_HOME_ENABLE.
 # private/mi_logo.c (gitignored) trae el logo personal de la cara; sin él no hay logo.
-set(srcs "mi_home_wiz.c" "mi_home_ui.c" "mi_home_tuya.c" "mi_plugs_ui.c" "mi_firetv.c" "mi_tv_ui.c" "mi_lupa_ui.c")
+set(srcs "mi_home_wiz.c" "mi_home_ui.c" "mi_home_tuya.c" "mi_plugs_ui.c" "mi_firetv.c" "mi_tv_ui.c" "mi_lupa_ui.c" "mi_today_ui.c")
 # private/firetv_ca.pem (gitignored): la CA privada de Amazon que firma el certificado del Fire TV.
 set(embed "")
 set(has_firetv_ca OFF)
@@ -17,7 +17,7 @@ idf_component_register(SRCS ${srcs}
                        EMBED_TXTFILES ${embed}
                        INCLUDE_DIRS "include"
                        REQUIRES lvgl
-                       PRIV_REQUIRES mi_lan cjson esp_netif esp_http_client mbedtls esp_hw_support log freertos)
+                       PRIV_REQUIRES mi_lan cjson esp_netif esp_http_client esp_timer mbedtls esp_hw_support log freertos)
 if(has_firetv_ca)
     set_source_files_properties("mi_firetv.c" PROPERTIES COMPILE_DEFINITIONS "MI_HOME_HAS_FIRETV_CA=1")
 endif()

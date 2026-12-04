@@ -172,6 +172,17 @@ Fire TV) va en `components/mi_home/private/`, ignorado por git, y se compila sol
 - **Lupa:** solo IR con los botones aprendidos (Encendido, Apagado, Rojo, Magenta, Base y "Base lupa").
 - **Logo:** bajo los pies de Koko; se oculta mientras hay texto o el medidor de voz.
 
+## Página "Hoy" (2026-12-04) ✅
+
+- Justo a la derecha de Koko: fecha y clima del Worker (`GET /clima`, Open-Meteo sin clave; lugar en el
+  secreto `CLIMA_LATLON`, si no, la IP de quien pregunta) y un resumen de Muse.
+- El resumen es un **turno de texto** (`muse_hatch_text_turn`, `muse_chat.h:196`): no se habla ni sale en la
+  cara, pero queda en el chat de Muse. La respuesta se lee del eco `@chat` con un gancho agregado al SDK
+  (`muse_hatch_console_set_tap`, `muse_chat_text.c`). `mi_home` no puede depender de `muse` (ciclo):
+  `muse_ui.c` le pasa la función para preguntar.
+- Un turno de texto se rechaza mientras corre uno de voz ("BUSY…"): la página reintenta a los 20 s.
+- Muse sí ve el correo (paquetes, pagos) pero no el calendario ("sin acceso").
+
 ## Voz: latencia (2026-12-04) ✅
 
 - El primer turno tras un rato quieto esperaba a que la conexión vieja muriera. `mi_probe_connection()`

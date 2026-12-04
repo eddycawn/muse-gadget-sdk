@@ -367,11 +367,22 @@ static size_t escape_some(const char **src, char *out, size_t cap)
     return o;
 }
 
+static muse_hatch_tap_t s_tap;   /* mi-gadget */
+
+void muse_hatch_console_set_tap(muse_hatch_tap_t tap)
+{
+    s_tap = tap;
+}
+
 /* Each line goes out in one write, so other tasks' log lines land between lines, not inside them. */
 void muse_hatch_console(const char *type, const char *text, const char *fields, ...)
 {
     static unsigned seq;
     char line[CONSOLE_LINE];
+    muse_hatch_tap_t tap = s_tap;
+    if (tap) {
+        tap(type, text);
+    }
     do {
         size_t n = snprintf(line, sizeof(line), "@chat {\"seq\":%u,\"type\":\"%s\"",
                             __atomic_add_fetch(&seq, 1, __ATOMIC_RELAXED), type);

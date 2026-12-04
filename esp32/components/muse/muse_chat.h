@@ -207,6 +207,10 @@ void muse_hatch_text_cancel(void);
  */
 void muse_hatch_console(const char *type, const char *text, const char *fields, ...)
     __attribute__((format(printf, 3, 4)));
+/* mi-gadget: also hands each "@chat" event (type, unescaped text or NULL) to
+ * `tap`, from the chat session's task. NULL removes it. */
+typedef void (*muse_hatch_tap_t)(const char *type, const char *text);
+void muse_hatch_console_set_tap(muse_hatch_tap_t tap);
 /* Undoes the escapes in a line typed at the console (\n \r \t \\) in place; returns the length. */
 size_t muse_hatch_unescape(char *s);
 

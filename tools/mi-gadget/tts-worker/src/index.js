@@ -5,10 +5,12 @@
 //        cabecera X-TTS-Token: <token>   (secreto MI_TTS_TOKEN del Worker)
 //        -> 200 audio/mpeg en streaming | 401 | 400 | 204 (nada que leer) | 502
 //   GET  /health                         -> 200 "ok"
+//   GET  /clima                          -> clima del dia (clima.js)
 //
 // Edge TTS no es una API oficial de Microsoft: puede dejar de funcionar sin aviso.
 // No se registra el texto (puede ser privado).
 
+import { handleClima } from "./clima.js";
 import { handleTuya } from "./tuya.js";
 import { TRUSTED_CLIENT_TOKEN, secMsGec } from "./drm.js";
 
@@ -186,12 +188,14 @@ export default {
         const url = new URL(req.url);
         if (url.pathname === "/health") return new Response("ok");
         const isTuya = url.pathname.startsWith("/tuya/");
-        if (url.pathname !== "/tts" && !isTuya) return new Response("not found", { status: 404 });
+        const isClima = url.pathname === "/clima";
+        if (url.pathname !== "/tts" && !isTuya && !isClima) return new Response("not found", { status: 404 });
 
         const token = env.MI_TTS_TOKEN || "";
         if (!token) return new Response("server sin token", { status: 500 });   // nunca abierto al público
         if (!sameToken(req.headers.get("X-TTS-Token") || "", token)) return new Response("token", { status: 401 });
         if (isTuya) return handleTuya(req, env, url);
+        if (isClima) return handleClima(req, env);
         if (req.method !== "POST") return new Response("method", { status: 405 });
 
         const voice = url.searchParams.get("voice") || DEFAULT_VOICE;

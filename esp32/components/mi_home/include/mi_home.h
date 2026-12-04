@@ -31,10 +31,19 @@ void mi_tv_set_visible(bool visible);
 // Hilo de LVGL: página "Lupa" (infrarrojo por el Worker), a la derecha de TV.
 void mi_lupa_build(lv_obj_t *tile);
 
+// Hilo de LVGL: página "Hoy" (fecha, clima y resumen de Muse), justo a la
+// derecha de Koko. `ask` manda un turno de texto a Muse (toma un malloc y lo libera).
+void mi_today_build(lv_obj_t *tile, void (*ask)(char *text));
+void mi_today_set_visible(bool visible);
+
 // Hilo de LVGL: pone el logo personal chico con su borde de arriba en top_y
 // (si private/mi_logo.c existe). Devuelve el objeto o NULL.
 lv_obj_t *mi_home_add_logo(lv_obj_t *face, int top_y);
 #endif
+
+// Hilo de la sesión de chat: cada evento "@chat" de un turno de texto
+// (type: sent, text, final, done, error…). Solo cuenta si lo pidió "Hoy".
+void mi_today_chat_event(const char *type, const char *text);
 
 // ---- WiZ (cualquier hilo) ---------------------------------------------------
 
