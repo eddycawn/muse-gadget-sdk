@@ -123,6 +123,25 @@ Bitácora de lo aprendido. Nada de tokens, contraseñas ni SSIDs aquí: el fork 
 - La placa guarda hasta 8 redes Wi-Fi (`main/wifi_known.h:34`) y prueba la de mejor señal. Solo 2.4 GHz:
   en el hotspot del iPhone activar "Maximizar compatibilidad".
 
+## Casa inteligente (2026-12-03)
+
+- **Smart Life:** skill `gadget-tuya-cloud-devices` con clave de tuya.ai (prefijo AZ = openapi.tuyaus.com).
+  La clave tiene que salir de la cuenta de **Smart Life**; la de la app Tuya es otra cuenta aunque sea el mismo correo.
+  La API de usuario final **no manda infrarrojo** (ni escenas): los controles IR responden `success` pero no
+  emiten nada. Para IR haría falta la API de desarrollador (iot.tuya.com).
+- **La VM de Muse no tiene el túnel de Home Link**: solo `host0`, sin ruta a 10.42.0.0/24, y UDP saliente da
+  `EPERM`. Lo que sí puede es invocar comandos de la placa (`device.discover`, …).
+- **`lan.udp`** (`esp32/components/mi_lan/`): comando de la placa que manda UDP a la LAN y devuelve las respuestas.
+  Solo subred propia o su broadcast, puertos de `CONFIG_MI_LAN_UDP_PORTS` (38899 = WiZ), ≤1 KB, ≤3 s, 2 a la vez.
+  Se engancha con el punto de extensión de producto: variables `PRODUCT_CONTROL_*` en `esp32/CMakeLists.txt`
+  (un `project_include.cmake` no sirve: `cmake/project.cmake:56-60` las pisa y la expansión temprana de
+  requisitos no ve `CONFIG_*`). Núcleo probado en la Mac con `components/mi_lan/test/host_test.c`.
+- **WiZ:** skill `skills/gadget-wiz-lights` (usa `lan.udp`); 3 focos ESP01_SHRGB1C_31, 2200–6500 K. Funciona con Muse ✅.
+- **Fire TV:** compatible con la API de `gadget-insignia-fire-tv` (activación 8009 → 201, abre 8080). Muse no
+  puede abrir TCP a la LAN: necesitaría un `lan.http` equivalente.
+- **Android TV Polaroid:** señal Wi-Fi débil, se queda sin IP (0.0.0.0); tenía ADB por red (5555). Pendiente.
+- macOS bloquea multicast SSDP desde la terminal (Errno 65, permiso de red local); `dns-sd` sí funciona.
+
 ## Problemas y soluciones
 
 - `gh repo fork owner/repo --clone --remote` falla en gh 2.106 ("`--remote` unsupported when a repository
