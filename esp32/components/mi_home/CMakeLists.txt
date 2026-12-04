@@ -17,7 +17,7 @@ idf_component_register(SRCS ${srcs}
                        EMBED_TXTFILES ${embed}
                        INCLUDE_DIRS "include"
                        REQUIRES lvgl
-                       PRIV_REQUIRES mi_lan cjson esp_netif esp_http_client esp_timer mbedtls esp_hw_support log freertos)
+                       PRIV_REQUIRES mi_lan cjson esp_netif esp_http_client esp_timer nvs_flash mbedtls esp_hw_support log freertos)
 if(has_firetv_ca)
     set_source_files_properties("mi_firetv.c" PROPERTIES COMPILE_DEFINITIONS "MI_HOME_HAS_FIRETV_CA=1")
 endif()

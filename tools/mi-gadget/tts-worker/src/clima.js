@@ -1,6 +1,7 @@
 // mi-gadget: clima del día para la página "Hoy" de la placa (Open-Meteo, sin clave).
 //
-//   GET /clima  (con X-TTS-Token)  -> {"fecha","ahora","sensacion","max","min","lluvia","cielo"}
+//   GET /clima  (con X-TTS-Token)  -> {"fecha","dia","minuto","ahora","sensacion","max","min","lluvia","cielo"}
+//   dia = AAAA-MM-DD y minuto = minutos desde la medianoche, en la hora local del lugar.
 //
 // El lugar sale del secreto CLIMA_LATLON ("lat,lon"); si no hay, de la IP de quien
 // pregunta (request.cf). Textos sin acentos: las fuentes de la placa solo traen ASCII.
@@ -46,6 +47,8 @@ export async function handleClima(req, env) {
     const round = (n) => (typeof n === "number" ? Math.round(n) : null);
     return Response.json({
         fecha: `${DIAS[local.getUTCDay()]} ${local.getUTCDate()} ${MESES[local.getUTCMonth()]}`,
+        dia: local.toISOString().slice(0, 10),
+        minuto: local.getUTCHours() * 60 + local.getUTCMinutes(),
         ahora: round(c.temperature_2m),
         sensacion: round(c.apparent_temperature),
         max: round(d.temperature_2m_max && d.temperature_2m_max[0]),

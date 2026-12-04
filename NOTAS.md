@@ -180,7 +180,9 @@ Fire TV) va en `components/mi_home/private/`, ignorado por git, y se compila sol
   cara, pero queda en el chat de Muse. La respuesta se lee del eco `@chat` con un gancho agregado al SDK
   (`muse_hatch_console_set_tap`, `muse_chat_text.c`). `mi_home` no puede depender de `muse` (ciclo):
   `muse_ui.c` le pasa la función para preguntar.
-- Un turno de texto se rechaza mientras corre uno de voz ("BUSY…"): la página reintenta a los 20 s.
+- Se pide **una vez al día** desde las 7:00 (hora local que da `/clima`: `dia` y `minuto`) o con ↻; abrir la
+  página no pregunta. Queda en NVS (`mi_today`: day, hhmm, txt) para que un reinicio no lo repita.
+- Un turno de texto se rechaza mientras corre uno de voz ("BUSY…"): el de la mañana reintenta a los 5 min.
 - Muse sí ve el correo (paquetes, pagos) pero no el calendario ("sin acceso").
 
 ## Voz: latencia (2026-12-04) ✅
