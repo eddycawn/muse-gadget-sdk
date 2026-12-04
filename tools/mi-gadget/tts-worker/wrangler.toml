@@ -1,0 +1,9 @@
+# Cloudflare Worker de voz para mi-gadget (ver README.md al lado).
+# El token NO va aquí: npx wrangler secret put MI_TTS_TOKEN
+name = "mi-tts"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[observability]
+enabled = true
