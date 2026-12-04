@@ -1,0 +1,72 @@
+# NOTAS — mi-gadget
+
+Bitácora de lo aprendido. Nada de tokens, contraseñas ni SSIDs aquí: el fork es público.
+
+## Entorno (2026-12-03)
+
+- macOS 26.5.2, Apple Silicon (arm64).
+- Homebrew 7.0.19; `gh` 2.106.0, cmake 4.5.1, ninja 1.13.2, dfu-util 0.11, ccache 4.14.4, python 3.12.16.
+- **ESP-IDF v6.0.3** en `~/esp/esp-idf-v6.0.3`, toolchain solo `esp32s3`.
+  - El SDK exige exactamente esa versión (`esp32/AGENTS.md:32`); Waveshare dice ≥ 5.5, pero gana el SDK.
+  - `tools/board.sh` y `tools/muse/board.sh` encuentran esa ruta solos (`esp32/AGENTS.md:170`).
+  - `install.sh` de v6.0.3 NO trae cmake propio: el build usa el cmake 4.5.1 de Homebrew. Vigilar
+    errores de `cmake_minimum_required` en componentes viejos del primer build.
+  - Toolchain: `xtensa-esp32s3-elf-gcc` esp-15.2.0_20251204; esptool 5.7.0 (dentro del venv de IDF).
+  - Ocupa: `~/esp` 678 MB, `~/.espressif` 4.7 GB.
+  - Activar en cada terminal: `. ~/esp/esp-idf-v6.0.3/export.sh` (con python@3.12 de Homebrew primero en PATH).
+- Git: identidad local del repo con el correo noreply de GitHub.
+
+## Placa
+
+- **Confirmada (2026-12-03): Waveshare ESP32-S3-Touch-AMOLED-1.75C.**
+  - USB nativo Espressif `303a:1001` "USB JTAG/serial debug unit" → `/dev/cu.usbmodem1101`.
+  - `esptool flash-id`: ESP32-S3 (QFN56) rev v0.2, PSRAM embebida 8 MB (AP_3v3), cristal 40 MHz,
+    flash GigaDevice (`c8`/`4019`) **32 MB**, quad, 3.3 V.
+  - 32 MB la distingue sin ambigüedad: 1.75 = 16 MB, 1.43 = 16 MB, 1.43C = 8 MB (`esp32/devices/README.md:51-57`).
+- Según el overlay `esp32/devices/sdkconfig.muse-waveshare-s3-175c`: **32 MB de flash**, PSRAM octal 8 MB a 80 MHz.
+- Perfil de build: `tools/muse/board.sh build s3` → `esp32/build-muse-waveshare-s3-175c/`.
+- Alternativa: `s3-gadget` (añade audio BLE musegadgets, se anuncia `MuseGadget-W175-XXXXXX`).
+
+## Respaldo de fábrica (obligatorio antes de flashear)
+
+- `backups/factory-1.75C-7c0c5f4812d4-20261203-1829.bin` (ignorado por git, solo lectura): 33 554 432 bytes,
+  SHA-256 `29c0f8fb…de72e562` (completo en el `.sha256` al lado). Leído a 921600 en 142 s.
+- Tabla de particiones de fábrica en `0x8000` (la de Muse va en `0x10000`):
+  `nvsfactory` 0x9000 (200 KB) · `nvs` 0x3b000 · `otadata` 0x10d000 · `phy_init` 0x10f000 ·
+  `model` 0x110000 (960 KB) · `factory` app 0x200000 (8 MB) · `storage` 0xa00000 (6 MB). 0x1000000–fin en blanco.
+- `verify-flash` completo dio *digest mismatch*; por región, todo coincide salvo `nvs`: el firmware de fábrica
+  arrancó tras la lectura y reescribió su NVS. El respaldo es una foto coherente; no es error de lectura.
+- `nvsfactory` y `model` (datos de fábrica de Waveshare) quedan sobrescritos por el layout de Muse: el respaldo es
+  la única copia. Guardar una copia fuera de la Mac.
+- Restaurar: `esptool -p PORT -b 921600 write-flash 0 backups/factory-…bin` (pedir OK antes).
+
+## Secretos
+
+- SDK token: `CONFIG_GADGET_SDK_TOKEN` en `esp32/build-muse-*/sdkconfig` (ignorado por `esp32/.gitignore`),
+  o por serial `>sdk_token=mgst_…` (queda en NVS). `esp32/AGENTS.md:129`, `esp32/README.md:121`.
+- Wi-Fi: lo entrega la app de Muse por BLE al emparejar. `CONFIG_HOMEHUB_WIFI_*` solo para iterar.
+
+## Primer build (2026-12-03)
+
+- `tools/muse/board.sh build s3` OK en 2 min 54 s, 0 warnings de compilación; firmware 1.0.0.
+- `muse-gadget.bin` 0x241000 (2.3 MB) en `ota_0` de 4 MB: 44 % libre. Firmada con `dev_signing_key.pem`.
+- Confirmado en `sdkconfig`: flash 32MB, PSRAM octal, `partitions_muse.csv`, model id
+  `muse-gadget-waveshare-s3-175c`; sin Secure Boot, flash encryption ni eFuse auth (no quema eFuses).
+- Token: sembrado en `build-muse-waveshare-s3-175c/sdkconfig` antes del primer configure
+  (copiando `esp32/sdkconfig.secrets`); el valor existente gana a los defaults. 0 apariciones en el log.
+- cmake 4.5.1 de Homebrew no dio problemas.
+
+## Primer flasheo: hay que borrar la flash
+
+- Layout de Muse (`partitions_muse.csv`): `nvs` 0x11000, `otadata` 0x1D000, `ota_0` 0x20000, `ota_1` 0x420000,
+  `prod_data` 0x820000, `apps` 0x830000, `files` 0xA30000, `mg_queue` 0xE30000.
+- Su `nvs` cae sobre el `nvsfactory` de Waveshare. `main/config_store.c:248-252` hace `ESP_ERROR_CHECK` si NVS
+  no inicia (no auto-borra) → bucle de reinicio con datos ajenos.
+- El SDK lo dice: "Coming from other firmware, erase the flash once before the first flash"
+  (`esp32/devices/README.md:1382`); el Web Flasher hace ese borrado en la primera instalación.
+- Secuencia: `erase-flash` una sola vez → `board.sh flash s3`. Después, `flash` normal conserva NVS (pairing).
+
+## Problemas y soluciones
+
+- `gh repo fork owner/repo --clone --remote` falla en gh 2.106 ("`--remote` unsupported when a repository
+  argument is provided"). `--clone` solo ya deja `origin` = fork y `upstream` = original.
