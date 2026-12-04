@@ -391,6 +391,7 @@ if(IDF_TARGET STREQUAL "esp32s31")
 endif()
 list(APPEND muse_priv_requires muse_wakeword)   # registers empty unless MUSE_WAKEWORD_ENABLE
 list(APPEND muse_priv_requires mi_tts)          # mi-gadget: empty unless MI_TTS_ENABLE
+list(APPEND muse_priv_requires mi_home)         # mi-gadget: empty unless MI_HOME_ENABLE
 
 idf_component_register(
     SRCS ${srcs}

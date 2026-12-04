@@ -16,3 +16,6 @@ CONFIG_MI_TTS_TIMEOUT_MS=8000
 CONFIG_MI_LAN_UDP_ENABLE=y
 CONFIG_MI_LAN_UDP_PORTS="38899"
 CONFIG_MI_LAN_UDP_MAX_TIMEOUT_MS=3000
+
+# Pantalla Casa a la derecha de Koko (components/mi_home): focos WiZ directo.
+CONFIG_MI_HOME_ENABLE=y

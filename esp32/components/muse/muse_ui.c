@@ -197,10 +197,21 @@ static void update_tileview_swipe(void)
     }
 }
 
+#if CONFIG_MI_HOME_ENABLE
+#include "mi_home.h"
+static lv_obj_t *s_mi_home;     /* mi-gadget: Casa, between the face and Settings */
+#define MI_HOME_TILES 1
+#else
+#define MI_HOME_TILES 0
+#endif
+
 static void tile_changed_cb(lv_event_t *e)
 {
     lv_obj_t *tv = lv_event_get_target(e);
     s_face_active = (lv_tileview_get_tile_active(tv) == s_face);
+#if CONFIG_MI_HOME_ENABLE
+    mi_home_set_visible(lv_tileview_get_tile_active(tv) == s_mi_home);
+#endif
 #if CONFIG_MUSE_LATEST_REPLY
     muse_latest_reply_set_visible(lv_tileview_get_tile_active(tv) == muse_latest_reply_tile());
 #endif
@@ -1982,9 +1993,15 @@ static void build_screen(void)
         muse_theme_set_style_bg_color(s_face, lv_color_black(), 0);
         lv_obj_set_style_bg_opa(s_face, LV_OPA_COVER, 0);
 #if CONFIG_MUSE_LATEST_REPLY
-        s_settings = lv_tileview_add_tile(s_tv, s_home ? 3 : 2, 0, LV_DIR_LEFT);
+#if CONFIG_MI_HOME_ENABLE
+        s_mi_home = lv_tileview_add_tile(s_tv, s_home ? 3 : 2, 0, LV_DIR_HOR);
+#endif
+        s_settings = lv_tileview_add_tile(s_tv, (s_home ? 3 : 2) + MI_HOME_TILES, 0, LV_DIR_LEFT);
 #else
-        s_settings = lv_tileview_add_tile(s_tv, s_home ? 2 : 1, 0, LV_DIR_LEFT);
+#if CONFIG_MI_HOME_ENABLE
+        s_mi_home = lv_tileview_add_tile(s_tv, s_home ? 2 : 1, 0, LV_DIR_HOR);
+#endif
+        s_settings = lv_tileview_add_tile(s_tv, (s_home ? 2 : 1) + MI_HOME_TILES, 0, LV_DIR_LEFT);
 #endif
         lv_obj_add_event_cb(s_tv, tile_changed_cb, LV_EVENT_VALUE_CHANGED, NULL);
         face = s_face;
@@ -4297,6 +4314,11 @@ esp_err_t muse_ui_start(void)
     if (s_home && s_status) {   /* the Status page is the home's */
         muse_status_build(s_status);
     }
+#if CONFIG_MI_HOME_ENABLE
+    if (s_mi_home) {
+        mi_home_build(s_mi_home);
+    }
+#endif
     if (s_settings) {
         muse_settings_ui_build(s_settings);
     } else {

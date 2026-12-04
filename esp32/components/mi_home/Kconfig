@@ -1,0 +1,12 @@
+menu "mi-gadget: pantalla Casa (focos WiZ)"
+
+    config MI_HOME_ENABLE
+        bool "Pantalla Casa a la derecha de Koko, antes de Ajustes"
+        default n
+        depends on SPIRAM
+        help
+            Una página más del carrusel con una rueda de color, encendido,
+            brillo y atajos para los focos WiZ de la red (UDP 38899, directo
+            desde la placa con el núcleo de components/mi_lan).
+
+endmenu
