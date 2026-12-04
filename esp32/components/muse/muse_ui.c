@@ -200,8 +200,11 @@ static void update_tileview_swipe(void)
 #if CONFIG_MI_HOME_ENABLE
 #include "mi_home.h"
 static lv_obj_t *s_mi_home;     /* mi-gadget: Casa (focos), right of the face */
-static lv_obj_t *s_mi_plugs;    /* mi-gadget: Enchufes (Tuya), between Casa and Settings */
-#define MI_HOME_TILES 2
+static lv_obj_t *s_mi_plugs;    /* mi-gadget: Enchufes (Tuya), right of Casa */
+static lv_obj_t *s_mi_tv;       /* mi-gadget: TV (Fire TV), right of Enchufes */
+static lv_obj_t *s_mi_lupa;     /* mi-gadget: Lupa (infrared), between TV and Settings */
+static lv_obj_t *s_mi_logo;     /* mi-gadget: personal logo under Muse's feet */
+#define MI_HOME_TILES 4
 #else
 #define MI_HOME_TILES 0
 #endif
@@ -213,6 +216,7 @@ static void tile_changed_cb(lv_event_t *e)
 #if CONFIG_MI_HOME_ENABLE
     mi_home_set_visible(lv_tileview_get_tile_active(tv) == s_mi_home);
     mi_plugs_set_visible(lv_tileview_get_tile_active(tv) == s_mi_plugs);
+    mi_tv_set_visible(lv_tileview_get_tile_active(tv) == s_mi_tv);
 #endif
 #if CONFIG_MUSE_LATEST_REPLY
     muse_latest_reply_set_visible(lv_tileview_get_tile_active(tv) == muse_latest_reply_tile());
@@ -1998,12 +2002,16 @@ static void build_screen(void)
 #if CONFIG_MI_HOME_ENABLE
         s_mi_home = lv_tileview_add_tile(s_tv, s_home ? 3 : 2, 0, LV_DIR_HOR);
         s_mi_plugs = lv_tileview_add_tile(s_tv, (s_home ? 3 : 2) + 1, 0, LV_DIR_HOR);
+        s_mi_tv = lv_tileview_add_tile(s_tv, (s_home ? 3 : 2) + 2, 0, LV_DIR_HOR);
+        s_mi_lupa = lv_tileview_add_tile(s_tv, (s_home ? 3 : 2) + 3, 0, LV_DIR_HOR);
 #endif
         s_settings = lv_tileview_add_tile(s_tv, (s_home ? 3 : 2) + MI_HOME_TILES, 0, LV_DIR_LEFT);
 #else
 #if CONFIG_MI_HOME_ENABLE
         s_mi_home = lv_tileview_add_tile(s_tv, s_home ? 2 : 1, 0, LV_DIR_HOR);
         s_mi_plugs = lv_tileview_add_tile(s_tv, (s_home ? 2 : 1) + 1, 0, LV_DIR_HOR);
+        s_mi_tv = lv_tileview_add_tile(s_tv, (s_home ? 2 : 1) + 2, 0, LV_DIR_HOR);
+        s_mi_lupa = lv_tileview_add_tile(s_tv, (s_home ? 2 : 1) + 3, 0, LV_DIR_HOR);
 #endif
         s_settings = lv_tileview_add_tile(s_tv, (s_home ? 2 : 1) + MI_HOME_TILES, 0, LV_DIR_LEFT);
 #endif
@@ -2093,7 +2101,8 @@ static void build_screen(void)
     lv_obj_add_flag(s_canvas, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(s_canvas, on_canvas_clicked, LV_EVENT_CLICKED, NULL);
 #if CONFIG_MI_HOME_ENABLE
-    mi_home_add_logo(face);   /* mi-gadget: logo chico arriba de Koko */
+    /* mi-gadget: logo just under Muse's feet, in the caption band (hidden while it's used). */
+    s_mi_logo = mi_home_add_logo(face, s_h / 2 + art_bottom + 2);
 #endif
     if (muse_board->touch && muse_board->audio_init && !s_home) {   /* not on the v1.0 home: see build_screen's face */
         lv_obj_add_event_cb(s_canvas, on_volume_swipe, LV_EVENT_ALL, NULL);
@@ -3124,6 +3133,17 @@ static void update_card_wake(void)
 
 static void update_chrome(float now)
 {
+#if CONFIG_MI_HOME_ENABLE
+    if (s_mi_logo) {
+        /* The caption band is the reply's and the meter's: the logo steps aside. */
+        const char *cap = s_caption_lbl ? lv_label_get_text(s_caption_lbl) : NULL;
+        bool busy = (cap && cap[0] && !lv_obj_has_flag(s_caption_lbl, LV_OBJ_FLAG_HIDDEN)) ||
+                    (s_meter[0] && !lv_obj_has_flag(s_meter[0], LV_OBJ_FLAG_HIDDEN));
+        if (busy != lv_obj_has_flag(s_mi_logo, LV_OBJ_FLAG_HIDDEN)) {
+            lv_obj_set_flag(s_mi_logo, LV_OBJ_FLAG_HIDDEN, busy);
+        }
+    }
+#endif
     muse_options_ui_tick(face_shown() && !muse_voice_in_call() && !s_image_dsc.data &&
                          muse_state_mode(NULL) != MUSE_MODE_LISTENING &&
                          lv_obj_has_flag(s_pair, LV_OBJ_FLAG_HIDDEN));
@@ -3145,10 +3165,10 @@ static void update_chrome(float now)
         bool locked = muse_passcode_ui_locked_face();   /* locked: no Status, Settings or menus */
         s_swipe_enabled = (!page || !subpage) && !muse_home_holding() && !call && !locked;
         update_tileview_swipe();   /* nor while the screen mic, a volume swipe or a toggled note holds it */
-        /* mi-gadget: Casa and Enchufes sit between the face and Settings. */
+        /* mi-gadget: Casa, Enchufes, TV and Lupa sit between the face and Settings. */
         int mi = 0;
 #if CONFIG_MI_HOME_ENABLE
-        mi = active == s_mi_plugs ? 1 : active == s_mi_home ? 2 : 0;
+        mi = active == s_mi_lupa ? 1 : active == s_mi_tv ? 2 : active == s_mi_plugs ? 3 : active == s_mi_home ? 4 : 0;
 #endif
         int side = s_ndots - 1 - MI_HOME_TILES;   /* the face's dot */
         int dot = page ? s_ndots - 1 : mi ? s_ndots - 1 - mi : active == s_face ? side
@@ -4331,6 +4351,12 @@ esp_err_t muse_ui_start(void)
 #if CONFIG_MI_HOME_ENABLE
     if (s_mi_plugs) {
         mi_plugs_build(s_mi_plugs);
+    }
+    if (s_mi_tv) {
+        mi_tv_build(s_mi_tv);
+    }
+    if (s_mi_lupa) {
+        mi_lupa_build(s_mi_lupa);
     }
     if (s_mi_home) {
         mi_home_build(s_mi_home);

@@ -324,10 +324,12 @@ void mi_home_build(lv_obj_t *tile)
 extern const lv_image_dsc_t mi_logo;
 #endif
 
-void mi_home_add_logo(lv_obj_t *face)
+lv_obj_t *mi_home_add_logo(lv_obj_t *face, int top_y)
 {
 #if !MI_HOME_HAS_LOGO
     (void)face;
+    (void)top_y;
+    return NULL;
 #else
     lv_obj_t *img = lv_image_create(face);
     lv_image_set_src(img, &mi_logo);
@@ -337,7 +339,8 @@ void mi_home_add_logo(lv_obj_t *face)
     lv_obj_set_style_image_opa(img, LV_OPA_80, 0);
     lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(img, LV_OBJ_FLAG_EVENT_BUBBLE);
-    lv_obj_align(img, LV_ALIGN_TOP_MID, 0, 14);
+    lv_obj_align(img, LV_ALIGN_TOP_MID, 0, top_y);
+    return img;
 #endif
 }
 

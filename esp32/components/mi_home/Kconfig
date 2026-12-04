@@ -19,4 +19,20 @@ menu "mi-gadget: pantalla Casa (focos WiZ)"
             voz (CONFIG_MI_TTS_TOKEN). Vacío: sin página Enchufes funcional.
             Va en esp32/sdkconfig.secrets (ignorado por git).
 
+    config MI_HOME_FIRETV_HOST
+        string "IP del Fire TV para la página TV"
+        depends on MI_HOME_ENABLE
+        default ""
+        help
+            Vacío: sin página TV funcional. Va en esp32/sdkconfig.secrets.
+
+    config MI_HOME_FIRETV_TOKEN
+        string "Token del Fire TV (emparejado con PIN)"
+        depends on MI_HOME_ENABLE
+        default ""
+        help
+            Lo devuelve /v1/FireTV/pin/verify. Va en esp32/sdkconfig.secrets
+            (ignorado por git). La CA del Fire TV va en
+            components/mi_home/private/firetv_ca.pem (también ignorado).
+
 endmenu

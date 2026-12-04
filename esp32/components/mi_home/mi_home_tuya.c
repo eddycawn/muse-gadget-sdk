@@ -212,12 +212,17 @@ void mi_home_tuya_refresh(void)
 }
 
 /* Encola un cambio (reemplaza uno pendiente del mismo equipo) y actualiza la vista ya. */
-static void enqueue(const char *k, const char *body, void (*apply)(mi_tuya_item_t *, const int *), const int *args)
+static void enqueue_ex(const char *k, const char *body, void (*apply)(mi_tuya_item_t *, const int *),
+                       const int *args, bool dedup)
 {
     if (!s_task) return;
     xSemaphoreTake(s_mu, portMAX_DELAY);
-    int q = 0;
-    while (q < s_qlen && strcmp(s_queue[q].k, k) != 0) q++;
+    int q = s_qlen;
+    if (dedup) {
+        /* Un cambio de estado pendiente del mismo equipo se reemplaza: el último gana. */
+        q = 0;
+        while (q < s_qlen && strcmp(s_queue[q].k, k) != 0) q++;
+    }
     if (q == s_qlen && s_qlen < QUEUE_MAX) s_qlen++;
     if (q < s_qlen) {
         strncpy(s_queue[q].k, k, sizeof(s_queue[q].k) - 1);
@@ -234,6 +239,11 @@ static void enqueue(const char *k, const char *body, void (*apply)(mi_tuya_item_
     }
     xSemaphoreGive(s_mu);
     xTaskNotifyGive(s_task);
+}
+
+static void enqueue(const char *k, const char *body, void (*apply)(mi_tuya_item_t *, const int *), const int *args)
+{
+    enqueue_ex(k, body, apply, args, true);
 }
 
 static void apply_on(mi_tuya_item_t *it, const int *a) { it->on = a[0]; }
@@ -267,6 +277,15 @@ void mi_home_tuya_set_colour(const char *k, int h, int s, int v)
     enqueue(k, body, apply_colour, a);
 }
 
+static void apply_none(mi_tuya_item_t *it, const int *a) { (void)it; (void)a; }
+
+void mi_home_tuya_press(const char *k)
+{
+    char body[96];
+    snprintf(body, sizeof(body), "{\"k\":\"%s\",\"press\":true}", k);
+    enqueue_ex(k, body, apply_none, NULL, false);   /* botón: cada toque cuenta (volumen x3) */
+}
+
 uint32_t mi_home_tuya_view(mi_tuya_view_t *out)
 {
     if (!s_mu) {
@@ -286,5 +305,6 @@ void mi_home_tuya_refresh(void) {}
 void mi_home_tuya_set_on(const char *k, bool on) { (void)k; (void)on; }
 void mi_home_tuya_set_sync(const char *k, bool sync) { (void)k; (void)sync; }
 void mi_home_tuya_set_colour(const char *k, int h, int s, int v) { (void)k; (void)h; (void)s; (void)v; }
+void mi_home_tuya_press(const char *k) { (void)k; }
 uint32_t mi_home_tuya_view(mi_tuya_view_t *out) { memset(out, 0, sizeof(*out)); return 0; }
 #endif

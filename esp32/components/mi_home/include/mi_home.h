@@ -24,8 +24,16 @@ void mi_home_set_visible(bool visible);
 void mi_plugs_build(lv_obj_t *tile);
 void mi_plugs_set_visible(bool visible);
 
-// Hilo de LVGL: pone el logo personal chico arriba de la cara (si private/mi_logo.c existe).
-void mi_home_add_logo(lv_obj_t *face);
+// Hilo de LVGL: página "TV" (Fire TV por la red local), a la derecha de Enchufes.
+void mi_tv_build(lv_obj_t *tile);
+void mi_tv_set_visible(bool visible);
+
+// Hilo de LVGL: página "Lupa" (infrarrojo por el Worker), a la derecha de TV.
+void mi_lupa_build(lv_obj_t *tile);
+
+// Hilo de LVGL: pone el logo personal chico con su borde de arriba en top_y
+// (si private/mi_logo.c existe). Devuelve el objeto o NULL.
+lv_obj_t *mi_home_add_logo(lv_obj_t *face, int top_y);
 #endif
 
 // ---- WiZ (cualquier hilo) ---------------------------------------------------
@@ -91,7 +99,25 @@ void mi_home_tuya_refresh(void);
 void mi_home_tuya_set_on(const char *k, bool on);
 void mi_home_tuya_set_sync(const char *k, bool sync);
 void mi_home_tuya_set_colour(const char *k, int h, int s, int v);
+void mi_home_tuya_press(const char *k);           // botón infrarrojo (TV, Lupa) por el Worker
 uint32_t mi_home_tuya_view(mi_tuya_view_t *out);
+
+// ---- Fire TV (cualquier hilo) ---------------------------------------------------
+
+typedef enum {
+    MI_FIRETV_IDLE,
+    MI_FIRETV_BUSY,
+    MI_FIRETV_OK,
+    MI_FIRETV_FAILED,
+} mi_firetv_state_t;
+
+bool mi_firetv_configured(void);
+void mi_firetv_start(void);
+void mi_firetv_wake(void);                     // 8009: activa el control y despierta la tele
+void mi_firetv_key(const char *action);       // home, back, select, dpad_*, volume_up/down, mute
+void mi_firetv_media(const char *action);     // play / pause (las dos alternan)
+void mi_firetv_app(const char *app_id);       // abre una app instalada
+mi_firetv_state_t mi_firetv_state(void);
 
 #ifdef __cplusplus
 }

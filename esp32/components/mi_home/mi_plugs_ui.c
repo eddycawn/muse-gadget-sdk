@@ -27,7 +27,7 @@ static const char *TAG = "mi_plugs_ui";
 #define C_DEAD 0x151518
 
 static lv_obj_t *s_status, *s_btn[MAX_SWITCHES], *s_btn_lbl[MAX_SWITCHES];
-static lv_obj_t *s_light_lbl, *s_light_row, *s_light_power, *s_light_sync;
+static lv_obj_t *s_light_lbl, *s_light_row, *s_light_power, *s_light_sync, *s_light_bright;
 static lv_timer_t *s_sync, *s_poll;
 static uint32_t s_seen = UINT32_MAX;
 static mi_tuya_view_t s_view;
@@ -77,6 +77,19 @@ static void swatch_cb(lv_event_t *e)
     const mi_tuya_item_t *it = &s_view.items[s_light_idx];
     int v = it->v < 100 ? 1000 : it->v;
     mi_home_tuya_set_colour(it->k, sw->h, sw->s, v);
+}
+
+/* Brillo de la barra (modo color): v de colour_data, 10-100 % -> 100-1000.
+ * Solo estos dos eventos: con LV_EVENT_ALL llegan también los de dibujo. */
+static void light_bright_cb(lv_event_t *e)
+{
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code != LV_EVENT_VALUE_CHANGED && code != LV_EVENT_RELEASED) return;
+    if (s_light_idx < 0) return;
+    const mi_tuya_item_t *it = &s_view.items[s_light_idx];
+    if (!it->online) return;
+    /* Con la tele, mover el brillo la pasa a modo color con ese brillo. */
+    mi_home_tuya_set_colour(it->k, it->h, it->s, lv_slider_get_value(s_light_bright) * 10);
 }
 
 static void refresh_cb(lv_event_t *e)
@@ -152,11 +165,19 @@ static void sync_cb(lv_timer_t *t)
                               !it->online ? "sin conexion" : !it->on ? "apagada" : it->sync ? "con la tele" : "color");
         paint(s_light_power, NULL, it->online, it->on, it->busy);
         paint(s_light_sync, NULL, it->online, it->on && it->sync, it->busy);
+        if (!lv_obj_has_state(s_light_bright, LV_STATE_PRESSED)) {
+            int pct = it->v / 10;
+            lv_slider_set_value(s_light_bright, pct < 10 ? 10 : pct > 100 ? 100 : pct, LV_ANIM_OFF);
+        }
+        /* Siempre toma el toque (si no, el arrastre pasa de página); atenuado con la tele. */
+        lv_obj_set_style_opa(s_light_bright, (!it->online || it->sync) ? LV_OPA_50 : LV_OPA_COVER, 0);
+        lv_obj_remove_flag(s_light_bright, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(s_light_lbl, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(s_light_row, LV_OBJ_FLAG_HIDDEN);
     } else {
         lv_obj_add_flag(s_light_lbl, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(s_light_row, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(s_light_bright, LV_OBJ_FLAG_HIDDEN);
     }
 
     if (!CONFIG_MI_HOME_TUYA_URL[0]) {
@@ -205,7 +226,7 @@ void mi_plugs_build(lv_obj_t *tile)
     s_light_row = lv_obj_create(tile);
     lv_obj_remove_style_all(s_light_row);
     lv_obj_set_size(s_light_row, 5 * 52 + 4 * 10, 52);
-    lv_obj_align(s_light_row, LV_ALIGN_CENTER, 0, 108);
+    lv_obj_align(s_light_row, LV_ALIGN_CENTER, 0, 136);
     lv_obj_remove_flag(s_light_row, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(s_light_row, LV_OBJ_FLAG_HIDDEN);
 
@@ -225,8 +246,21 @@ void mi_plugs_build(lv_obj_t *tile)
         lv_obj_add_event_cb(b, swatch_cb, LV_EVENT_CLICKED, (void *)&SWATCHES[i]);
     }
 
-    lv_obj_t *rf = button(tile, 40, 40, 0x202024);
-    lv_obj_align(rf, LV_ALIGN_CENTER, 0, 160);   /* arriba de los puntos de página */
+    s_light_bright = lv_slider_create(tile);
+    lv_obj_set_size(s_light_bright, 220, 14);
+    lv_obj_align(s_light_bright, LV_ALIGN_CENTER, 0, 90);
+    lv_slider_set_range(s_light_bright, 10, 100);
+    lv_obj_set_style_bg_color(s_light_bright, lv_color_hex(0x33333A), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(s_light_bright, lv_color_hex(C_ON), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(s_light_bright, lv_color_white(), LV_PART_KNOB);
+    lv_obj_remove_flag(s_light_bright, LV_OBJ_FLAG_SCROLL_CHAIN_HOR | LV_OBJ_FLAG_SCROLL_CHAIN_VER |
+                                       LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_add_event_cb(s_light_bright, light_bright_cb, LV_EVENT_ALL, NULL);
+    lv_obj_add_flag(s_light_bright, LV_OBJ_FLAG_HIDDEN);
+
+    /* Releer: junto al título, para dejarle el fondo al brillo. */
+    lv_obj_t *rf = button(tile, 36, 36, 0x202024);
+    lv_obj_align(rf, LV_ALIGN_CENTER, 92, -182);
     lv_obj_center(label(rf, &lv_font_montserrat_16, 0xC8C8D0, LV_SYMBOL_REFRESH));
     lv_obj_add_event_cb(rf, refresh_cb, LV_EVENT_CLICKED, NULL);
 
