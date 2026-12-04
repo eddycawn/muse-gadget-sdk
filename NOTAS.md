@@ -142,6 +142,43 @@ Bitácora de lo aprendido. Nada de tokens, contraseñas ni SSIDs aquí: el fork 
 - **Android TV Polaroid:** señal Wi-Fi débil, se queda sin IP (0.0.0.0); tenía ADB por red (5555). Pendiente.
 - macOS bloquea multicast SSDP desde la terminal (Errno 65, permiso de red local); `dns-sd` sí funciona.
 
+## Panel en la placa: Focos, Enchufes, TV y Lupa (2026-12-04) ✅
+
+Orden del tileview: última respuesta ← Koko → Focos → Enchufes → TV → Lupa → Ajustes
+(`MI_HOME_TILES 4` en `muse_ui.c`). Código en `esp32/components/mi_home/`; lo privado (logo, CA del
+Fire TV) va en `components/mi_home/private/`, ignorado por git, y se compila solo si existe.
+
+- **Enchufes/barra (Tuya):** la placa no lleva claves; habla con el Worker (`/tuya/state`, `/tuya/set`,
+  token `X-TTS-Token`). Claves y lista permitida son secretos del Worker (`TUYA_KEY_*`, `TUYA_DEVICES`).
+  - Barra "con la tele" = `work_mode: "music"` **y** `video_mode: "multiple_colour"`; solo `video_mode` no hace nada.
+  - Color: `colour_data` = `hhhhssssvvvv` en hex.
+  - El slider de brillo debe estar siempre habilitado: un widget deshabilitado deja pasar el arrastre al tileview.
+- **Infrarrojo (API de desarrollador, iot.tuya.com):** la de usuario final responde `success` sin emitir.
+  - Requisitos del proyecto: suscribir **IR Control Hub**, quitar la lista blanca de IP (error 1114) y
+    enlazar la cuenta de Smart Life. Secretos del Worker: `TUYA_DEV_ID`, `TUYA_DEV_SECRET`, `TUYA_IR`.
+  - Firma: `HMAC-SHA256(secret, id + token + t + nonce + "MÉTODO\nsha256(body)\n\nruta")` en mayúsculas;
+    los parámetros de la query van ordenados.
+  - Códigos del catálogo (`raw/command`): volumen sí; HDMI, entradas y encendido de la lupa **no**.
+  - Lo que sí funciona son los botones aprendidos en la app (controles DIY): se listan con
+    `GET .../remotes/{id}/learning-codes` y se mandan con `POST .../learning-codes {"code"}`.
+    El modo aprendizaje desde la API grabó ruido: mejor aprender en la app.
+  - En la placa los toques IR no se deduplican en la cola (cada toque cuenta, p. ej. volumen).
+- **TV (Fire TV):** API local del control (`8009` despierta → 201, luego HTTPS `8080` con `X-Api-Key` y el
+  token del emparejado en `sdkconfig.secrets`). El certificado lo firma una raíz privada de Amazon:
+  se valida contra ella (`private/firetv_ca.pem`) sin comprobar el nombre.
+  - El 201 de 8009 llega como `ESP_ERR_HTTP_INCOMPLETE_DATA`: se juzga por el código.
+  - Prime Video integrado = `com.amazon.firebat` (`com.amazon.avod` dice "no instalada").
+  - "Cine": despierta la tele, focos en escena WiZ 18 al 30 % y barra con la tele.
+- **Lupa:** solo IR con los botones aprendidos (Encendido, Apagado, Rojo, Magenta, Base y "Base lupa").
+- **Logo:** bajo los pies de Koko; se oculta mientras hay texto o el medidor de voz.
+
+## Voz: latencia (2026-12-04) ✅
+
+- El primer turno tras un rato quieto esperaba a que la conexión vieja muriera. `mi_probe_connection()`
+  hace ping si lleva ≥ 8 s sin recibir y reconecta si no hay respuesta en 1.5 s.
+- El TTS reutiliza una conexión keep-alive y se precalienta (`GET /health`) al empezar el turno.
+- Lo que queda (8–11 s hasta el texto) es del lado del servidor de Muse.
+
 ## Problemas y soluciones
 
 - `gh repo fork owner/repo --clone --remote` falla en gh 2.106 ("`--remote` unsupported when a repository
