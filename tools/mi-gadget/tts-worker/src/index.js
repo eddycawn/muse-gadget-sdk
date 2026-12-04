@@ -9,6 +9,7 @@
 // Edge TTS no es una API oficial de Microsoft: puede dejar de funcionar sin aviso.
 // No se registra el texto (puede ser privado).
 
+import { handleTuya } from "./tuya.js";
 import { TRUSTED_CLIENT_TOKEN, secMsGec } from "./drm.js";
 
 const DEFAULT_VOICE = "es-MX-DaliaNeural";
@@ -184,12 +185,14 @@ export default {
     async fetch(req, env, ctx) {
         const url = new URL(req.url);
         if (url.pathname === "/health") return new Response("ok");
-        if (url.pathname !== "/tts") return new Response("not found", { status: 404 });
-        if (req.method !== "POST") return new Response("method", { status: 405 });
+        const isTuya = url.pathname.startsWith("/tuya/");
+        if (url.pathname !== "/tts" && !isTuya) return new Response("not found", { status: 404 });
 
         const token = env.MI_TTS_TOKEN || "";
         if (!token) return new Response("server sin token", { status: 500 });   // nunca abierto al público
         if (!sameToken(req.headers.get("X-TTS-Token") || "", token)) return new Response("token", { status: 401 });
+        if (isTuya) return handleTuya(req, env, url);
+        if (req.method !== "POST") return new Response("method", { status: 405 });
 
         const voice = url.searchParams.get("voice") || DEFAULT_VOICE;
         if (!VOICE_RE.test(voice)) return new Response("voice", { status: 400 });
