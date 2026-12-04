@@ -66,6 +66,22 @@ Bitácora de lo aprendido. Nada de tokens, contraseñas ni SSIDs aquí: el fork 
   (`esp32/devices/README.md:1382`); el Web Flasher hace ese borrado en la primera instalación.
 - Secuencia: `erase-flash` una sola vez → `board.sh flash s3`. Después, `flash` normal conserva NVS (pairing).
 
+## Primer flasheo y emparejamiento (2026-12-03) ✅
+
+- `esptool erase-flash` (12 s) → `tools/muse/board.sh flash s3` (hash verificado).
+- Arranque sano: `link.main: Muse Gadget starting`, `muse: board: Waveshare ESP32-S3-Touch-AMOLED-1.75C`,
+  AXP2101 ok, CO5300 + CST9217 466×466, ES8311 + ES7210 (2 mics) con autotest de audio ok, PSRAM 8 MB octal.
+  `SDK token: 48 chars, sha256 369b5a09`.
+- Ruido benigno en el log: 2× `E gpio: isr service already installed`, `W co5300: 3Ah overwritten`,
+  `W LV_USE_GESTURE_RECOGNITION disabled` (solo un dedo: relevante para gestos multitáctiles).
+- Se anuncia como `MuseGadget-4812D4` (perfil `s3`; el `W175` es solo del perfil `s3-gadget`).
+- Emparejado con la app (Developer mode → Add Device → botón superior). `chat.py --status`:
+  `link.paired=true, state=Online`, hatch `Connected`, Wi-Fi conectado (2.4 GHz), batería 89 %.
+- Leer el serial **sin reiniciar** durante el emparejamiento: captura de solo lectura (`AGENTS.md:441-461`);
+  `tools/muse/monitor.py` resetea la placa.
+- `tools/redact.py` es una librería, no un filtro de stdin; `monitor.py` y `chat.py` ya redactan.
+- macOS no trae `timeout` (coreutils); no lo usar en scripts.
+
 ## Problemas y soluciones
 
 - `gh repo fork owner/repo --clone --remote` falla en gh 2.106 ("`--remote` unsupported when a repository
