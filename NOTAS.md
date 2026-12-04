@@ -107,6 +107,22 @@ Bitácora de lo aprendido. Nada de tokens, contraseñas ni SSIDs aquí: el fork 
   escritos ganan a `SDKCONFIG_DEFAULTS`); entiende `CONFIG_X=…` y `# CONFIG_X is not set`.
 - Otros 4xx vistos en la VM: `POST /widgets/state` → 403 (sin efecto en el chat).
 
+## Koko v3 y voz desde cualquier red (2026-12-03)
+
+- Koko rehecho desde `muse_pixel.c.koko-original` para parecerse al retrato de la app: cara crema,
+  ojos negros tipo cuenta con brillo, cuernos granate, chaleco abierto con marca tribal en el pecho,
+  tatuajes claros en ambos brazos. La versión anterior (ojos blancos, sin chaleco) en `muse_pixel.c.koko-v2`.
+- Vista previa sin placa: `tools/mi-gadget/.venv/bin/python esp32/tools/muse/make_gifs.py --src <muse_pixel.c> <dir>`
+  (Pillow instalado en ese venv).
+- **Voz fuera de casa:** `tools/mi-gadget/tts-worker/` (Cloudflare Worker, plan gratis), mismo contrato que
+  `tts_server.py`. Ver su README.
+  - Edge TTS exige `Sec-MS-GEC` **v2** (hash ofuscado, `edge_tts/drm.py` 7.4.2); portado a `src/drm.js` y
+    comprobado contra Python con `test/drm_check.sh`. Si Microsoft lo cambia, regenerar desde edge-tts.
+  - `mi_tts` acepta `https://` con `esp_crt_bundle_attach` (paquete CMN) y pila de 12 KB (TLS).
+  - Un subdominio `workers.dev` nuevo tarda minutos en tener DNS y certificado (antes: handshake failure).
+- La placa guarda hasta 8 redes Wi-Fi (`main/wifi_known.h:34`) y prueba la de mejor señal. Solo 2.4 GHz:
+  en el hotspot del iPhone activar "Maximizar compatibilidad".
+
 ## Problemas y soluciones
 
 - `gh repo fork owner/repo --clone --remote` falla en gh 2.106 ("`--remote` unsupported when a repository
