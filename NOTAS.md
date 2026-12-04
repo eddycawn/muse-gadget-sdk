@@ -82,6 +82,31 @@ Bitácora de lo aprendido. Nada de tokens, contraseñas ni SSIDs aquí: el fork 
 - `tools/redact.py` es una librería, no un filtro de stdin; `monitor.py` y `chat.py` ya redactan.
 - macOS no trae `timeout` (coreutils); no lo usar en scripts.
 
+## Avatar (Koko) y voz (2026-12-03) ✅
+
+- `tools/muse/avatar.py` pidió el avatar a mi Muse por la placa, lo verificó con sanitizers, compiló con
+  la config de mi build (token incluido) y flasheó. Queda en `esp32/components/muse/avatar/` (gitignored);
+  el CMake de `muse` lo usa si existe (`components/muse/CMakeLists.txt:182-187`).
+- Editado a mano: cuernos negros (borde gris para que se vean en la AMOLED negra), ojos blancos con pupila
+  2×2 que sigue la mirada, sin chaleco (función borrada: IDF compila con `-Werror=all`).
+  Original en `muse_pixel.c.koko-original` (mismo directorio, ignorado).
+- **Llamadas en vivo (`CONFIG_MUSE_REALTIME_VOICE`)**: mi VM responde **HTTP 404** a `POST /voice/realtime`
+  → "MUSE DIDN'T TAKE THE CALL". No es la placa; la VM no tiene el servicio. Desactivado en el overlay.
+- Ojo: mantener el botón = nota de voz; un toque corto = llamada (solo con REALTIME_VOICE).
+- **Voz de respuestas con Edge TTS local** (gratis, API no oficial de Microsoft):
+  - `tools/mi-gadget/tts_server.py` (aiohttp + edge-tts en `tools/mi-gadget/.venv`): `POST /tts?voice=…`
+    con `X-TTS-Token`, limpia markdown/emojis, devuelve MP3 24 kHz mono 48 kbps en streaming.
+  - `esp32/components/mi_tts/`: tarea propia (stack en PSRAM) que descarga a un stream buffer de 96 KB;
+    el bucle de sesión lo vacía sin bloquear. Hook mínimo en `start_tts()` de `muse_chat_session.cpp`
+    bajo `#if CONFIG_MI_TTS_ENABLE`; si el servidor falla, la respuesta queda en texto (probado).
+  - URL y token en `esp32/sdkconfig.secrets`; voz `es-MX-DaliaNeural` en el overlay.
+  - Medido: texto → primer audio ~1–2 s; 70 chars ≈ 31–36 KB de MP3 en ~2 s.
+  - **La URL lleva la IP de la Mac grabada**: si cambia (DHCP), la voz cae a texto. Reservar IP en el router.
+    La placa y la Mac deben estar en la misma red (la red de la malla, en otra subred, hacía NAT y no llegaba).
+- Overlays: `tools/mi-gadget/apply-overlay.sh` los aplica al `sdkconfig` del build (los valores ya
+  escritos ganan a `SDKCONFIG_DEFAULTS`); entiende `CONFIG_X=…` y `# CONFIG_X is not set`.
+- Otros 4xx vistos en la VM: `POST /widgets/state` → 403 (sin efecto en el chat).
+
 ## Problemas y soluciones
 
 - `gh repo fork owner/repo --clone --remote` falla en gh 2.106 ("`--remote` unsupported when a repository
