@@ -65,7 +65,8 @@ async function state(env) {
             return {
                 k: it.k, label: it.label, kind: "light", online,
                 on: p.switch_led === true,
-                sync: typeof p.video_mode === "string" && p.video_mode !== "nor_closed",
+                // Así lo deja la app Tuya al seguir la tele: modo "music" + video multicolor.
+                sync: p.work_mode === "music" && typeof p.video_mode === "string" && p.video_mode !== "nor_closed",
                 h: c.h, s: c.s, v: c.v,
             };
         }
@@ -81,6 +82,7 @@ async function set(env, body) {
         if (typeof body.on === "boolean") props.switch_led = body.on;
         if (typeof body.sync === "boolean") {
             props.video_mode = body.sync ? "multiple_colour" : "nor_closed";
+            props.work_mode = body.sync ? "music" : "colour";
             if (body.sync) props.switch_led = true;
         }
         if (body.h !== undefined) {
