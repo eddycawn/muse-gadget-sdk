@@ -24,3 +24,22 @@ muse-simulator.ppm
 # Local gadget provisioning and original-device flash backups.
 .sdk-token
 /backups/
+
+# --- mi-gadget: secretos y artefactos locales (nunca a git; el fork es público) ---
+# SDK token y credenciales Wi-Fi: viven solo en archivos locales o en build-*/sdkconfig
+.env
+.env.*
+*.local
+*.local.mk
+secrets*
+sdkconfig.local
+sdkconfig.secrets
+# Respaldos de flash de fábrica (en cualquier nivel)
+backups/
+*.flashdump.bin
+# Builds y sdkconfig generados (esp32/.gitignore ya cubre build-*/ y sdkconfig; refuerzo en raíz)
+build/
+build-*/
+/sdkconfig
+esp32/sdkconfig
+esp32/sdkconfig.old
