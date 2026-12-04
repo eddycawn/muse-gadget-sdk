@@ -33,6 +33,10 @@ bool mi_tts_enabled(void);
  * desactivado o no hay memoria: entonces la respuesta queda en texto. */
 mi_tts_job_t *mi_tts_start(const char *text, size_t len);
 
+/* Abre ya la conexión con el servidor (en otra tarea) para que la próxima
+ * respuesta no espere el handshake TLS. Se llama al empezar un turno. */
+void mi_tts_prewarm(void);
+
 /* Copia hasta `max` bytes de MP3 a `dst` sin bloquear. */
 size_t mi_tts_read(mi_tts_job_t *job, uint8_t *dst, size_t max, mi_tts_state_t *state);
 

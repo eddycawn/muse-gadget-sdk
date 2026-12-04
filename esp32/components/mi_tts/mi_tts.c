@@ -26,6 +26,7 @@
 #include "freertos/stream_buffer.h"
 #include "freertos/task.h"
 #include "freertos/idf_additions.h"
+#include "freertos/semphr.h"
 
 static const char *TAG = "mi_tts";
 
@@ -82,6 +83,105 @@ static bool push(mi_tts_job_t *j, const uint8_t *data, size_t len)
     return true;
 }
 
+/*
+ * Conexión precalentada: un solo cliente HTTP que se conecta (TLS) mientras
+ * Muse piensa, con mi_tts_prewarm() al empezar un turno. Así la respuesta no
+ * paga el handshake (unos segundos en la placa). La sesión TLS se guarda para
+ * reanudarla. Quien tiene s_keep_mu es dueño de s_keep.
+ */
+static esp_http_client_handle_t s_keep;
+static SemaphoreHandle_t s_keep_mu;
+static portMUX_TYPE s_init_mux = portMUX_INITIALIZER_UNLOCKED;
+static atomic_bool s_warming;
+
+static bool keep_lock(TickType_t wait)
+{
+    if (!s_keep_mu) {
+        SemaphoreHandle_t m = xSemaphoreCreateMutex();
+        taskENTER_CRITICAL(&s_init_mux);
+        if (!s_keep_mu) {
+            s_keep_mu = m;
+            m = NULL;
+        }
+        taskEXIT_CRITICAL(&s_init_mux);
+        if (m) {
+            vSemaphoreDelete(m);
+        }
+    }
+    return s_keep_mu && xSemaphoreTake(s_keep_mu, wait) == pdTRUE;
+}
+
+static esp_http_client_handle_t new_client(const char *url, bool keep)
+{
+    esp_http_client_config_t cfg = {
+        .url = url,
+        .method = HTTP_METHOD_POST,
+        .timeout_ms = CONFIG_MI_TTS_TIMEOUT_MS,
+        .buffer_size = CHUNK,
+        .disable_auto_redirect = true,
+        /* https:// (p. ej. el Worker de Cloudflare): se valida con el
+         * paquete de CAs de ESP-IDF; http:// lo ignora. */
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .keep_alive_enable = keep,
+        .save_client_session = keep,
+    };
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (c && CONFIG_MI_TTS_TOKEN[0]) {
+        esp_http_client_set_header(c, "X-TTS-Token", CONFIG_MI_TTS_TOKEN);
+    }
+    return c;
+}
+
+/* /health junto a /tts; vacío si la URL no termina en /tts. */
+static bool health_url(char *out, size_t n)
+{
+    size_t len = strlen(CONFIG_MI_TTS_URL);
+    if (len < 4 || strcmp(CONFIG_MI_TTS_URL + len - 4, "/tts") != 0 || len + 4 >= n) {
+        return false;
+    }
+    memcpy(out, CONFIG_MI_TTS_URL, len - 4);
+    strcpy(out + len - 4, "/health");
+    return true;
+}
+
+static void warm_task(void *arg)
+{
+    (void)arg;
+    char url[256];
+    if (health_url(url, sizeof(url)) && keep_lock(0)) {
+        int64_t t0 = esp_timer_get_time();
+        if (!s_keep) {
+            s_keep = new_client(url, true);
+        }
+        if (s_keep) {
+            esp_http_client_set_url(s_keep, url);
+            esp_http_client_set_method(s_keep, HTTP_METHOD_GET);
+            esp_http_client_set_post_field(s_keep, NULL, 0);
+            esp_err_t err = esp_http_client_perform(s_keep);   /* deja la conexión abierta (keep-alive) */
+            if (err != ESP_OK || esp_http_client_get_status_code(s_keep) != 200) {
+                ESP_LOGW(TAG, "precalentar: %s", esp_err_to_name(err));
+                esp_http_client_close(s_keep);
+            } else {
+                ESP_LOGI(TAG, "conexion lista en %lld ms", (esp_timer_get_time() - t0) / 1000);
+            }
+        }
+        xSemaphoreGive(s_keep_mu);
+    }
+    atomic_store(&s_warming, false);
+    vTaskDeleteWithCaps(NULL);
+}
+
+void mi_tts_prewarm(void)
+{
+    if (!mi_tts_enabled() || atomic_exchange(&s_warming, true)) {
+        return;
+    }
+    if (xTaskCreatePinnedToCoreWithCaps(warm_task, "mi_tts_warm", STACK_BYTES, NULL, 3, NULL, 1,
+                                        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
+        atomic_store(&s_warming, false);
+    }
+}
+
 static void worker(void *arg)
 {
     mi_tts_job_t *j = arg;
@@ -94,27 +194,42 @@ static void worker(void *arg)
     char url[256];
     int n = snprintf(url, sizeof(url), "%s?voice=%s", CONFIG_MI_TTS_URL, CONFIG_MI_TTS_VOICE);
     esp_http_client_handle_t c = NULL;
+    /* La conexión precalentada si está libre (o se está abriendo: se espera);
+     * si no, una propia como antes. */
+    bool kept = keep_lock(pdMS_TO_TICKS(CONFIG_MI_TTS_TIMEOUT_MS));
+    bool reused = false;
     if (buf && n > 0 && n < (int)sizeof(url)) {
-        esp_http_client_config_t cfg = {
-            .url = url,
-            .method = HTTP_METHOD_POST,
-            .timeout_ms = CONFIG_MI_TTS_TIMEOUT_MS,
-            .buffer_size = CHUNK,
-            .disable_auto_redirect = true,
-            /* https:// (p. ej. el Worker de Cloudflare): se valida con el
-             * paquete de CAs de ESP-IDF; http:// lo ignora. */
-            .crt_bundle_attach = esp_crt_bundle_attach,
-        };
-        c = esp_http_client_init(&cfg);
+        if (kept) {
+            if (!s_keep) {
+                s_keep = new_client(url, true);
+            } else {
+                reused = true;
+                esp_http_client_set_url(s_keep, url);
+                esp_http_client_set_method(s_keep, HTTP_METHOD_POST);
+            }
+            c = s_keep;
+        } else {
+            c = new_client(url, false);
+        }
     }
     if (c) {
         esp_http_client_set_header(c, "Content-Type", "text/plain; charset=utf-8");
-        if (CONFIG_MI_TTS_TOKEN[0]) {
-            esp_http_client_set_header(c, "X-TTS-Token", CONFIG_MI_TTS_TOKEN);
+        esp_err_t err = ESP_FAIL;
+        bool sent = false;
+        for (int attempt = 0; attempt < 2 && !sent; attempt++) {
+            err = esp_http_client_open(c, (int)j->len);
+            sent = err == ESP_OK && esp_http_client_write(c, j->text, (int)j->len) == (int)j->len &&
+                   esp_http_client_fetch_headers(c) >= 0;
+            if (!sent) {
+                esp_http_client_close(c);
+                if (!reused) {
+                    break;   /* una conexión nueva que falla no mejora reintentando */
+                }
+                ESP_LOGI(TAG, "la conexion guardada ya no servia: abro otra");
+                reused = false;
+            }
         }
-        esp_err_t err = esp_http_client_open(c, (int)j->len);
-        if (err == ESP_OK && esp_http_client_write(c, j->text, (int)j->len) == (int)j->len &&
-            esp_http_client_fetch_headers(c) >= 0) {
+        if (sent) {
             status = esp_http_client_get_status_code(c);
             if (status == 200) {
                 for (;;) {
@@ -135,7 +250,14 @@ static void worker(void *arg)
         } else if (err != ESP_OK) {
             ESP_LOGW(TAG, "no se pudo conectar al servidor: %s", esp_err_to_name(err));
         }
-        esp_http_client_cleanup(c);
+        if (c == s_keep) {
+            esp_http_client_close(c);   /* la sesión TLS queda guardada en el cliente */
+        } else {
+            esp_http_client_cleanup(c);
+        }
+    }
+    if (kept) {
+        xSemaphoreGive(s_keep_mu);
     }
     heap_caps_free(buf);
     if (atomic_load(&j->abort)) {
@@ -204,6 +326,8 @@ void mi_tts_release(mi_tts_job_t *j)
 }
 
 #else  /* !CONFIG_MI_TTS_ENABLE */
+
+void mi_tts_prewarm(void) {}
 
 bool mi_tts_enabled(void)
 {

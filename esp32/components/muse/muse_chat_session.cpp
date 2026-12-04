@@ -1405,6 +1405,36 @@ static void turn_done(bool complete)
 }
 
 /* Ends any turn in progress and starts a fresh one. False if Hatch can't be reached. */
+/* mi-gadget: before a turn, a connection that has been quiet a while gets a
+ * ping and a short wait for any reply. A dead one (NAT or Wi-Fi dropped it
+ * between keepalives) otherwise shows only when the note's send times out,
+ * 10-20 s later; reconnecting now costs about a second. */
+#define MI_PROBE_QUIET_US (8 * 1000000LL)
+#define MI_PROBE_WAIT_US (1500 * 1000LL)
+static bool poll_socket(void);
+static void mi_probe_connection(void)
+{
+    if (!s_connected || now_us() - s_conn.last_rx_us < MI_PROBE_QUIET_US) {
+        return;
+    }
+    int64_t before = s_conn.last_rx_us, t0 = now_us();
+    if (ws_send_ping(s_conn.tls)) {
+        s_conn.last_ping_us = t0;
+        while (s_connected && now_us() - t0 < MI_PROBE_WAIT_US) {
+            if (!poll_socket()) {
+                break;
+            }
+            if (s_conn.last_rx_us != before) {
+                ESP_LOGI(TAG, "connection alive (pong in %lld ms)", (now_us() - t0) / 1000);
+                return;
+            }
+            vTaskDelay(pdMS_TO_TICKS(10));
+        }
+    }
+    ESP_LOGW(TAG, "no answer from Muse in %lld ms: reconnecting before the turn", (now_us() - t0) / 1000);
+    disconnect("quiet before a turn");
+}
+
 static bool turn_start(uint32_t gen, bool text
 #if CONFIG_MUSE_BOARD_WXM_WG1200
                        , bool ui_text = false, const char *prompt_text = nullptr
@@ -1464,6 +1494,10 @@ static bool turn_start(uint32_t gen, bool text
         }
     }
 #endif
+    if (muse_settings_speaker_on()) {
+        mi_tts_prewarm();   /* mi-gadget: la voz de la respuesta ya con TLS listo */
+    }
+    mi_probe_connection();
     if (!ensure_connected()) {
         turn_fail(muse_hatch_configured() ? "CAN'T REACH MUSE" : "MUSE NOT SET UP");
         return false;
