@@ -79,6 +79,7 @@ extern "C" {
 #include "muse_account_api.h"
 #include "muse_link.h"
 #include "muse_settings.h"
+#include "mi_tts.h"   /* mi-gadget: voz de las respuestas (components/mi_tts) */
 #if CONFIG_MUSE_BOARD_WXM_WG1200
 #include "muse_state.h"
 #endif
@@ -2563,8 +2564,89 @@ static bool has_reply_text(void)
 }
 #endif
 
+#if CONFIG_MI_TTS_ENABLE
+/*
+ * mi-gadget: las respuestas se leen en voz alta con un servidor TTS local
+ * (components/mi_tts, tools/mi-gadget/tts_server.py), siguiendo la receta del
+ * comentario de start_tts(). La descarga corre en otra tarea; aquí solo se
+ * vacía lo que haya llegado, sin bloquear el bucle de la sesión.
+ */
+static mi_tts_job_t *s_mi_job;
+static int s_mi_msg = -1;
+
+static void mi_tts_drop(void)
+{
+    mi_tts_release(s_mi_job);
+    s_mi_job = nullptr;
+    s_mi_msg = -1;
+}
+
+/* El mensaje i pasa a sonar con el MP3 del servidor. false: queda en texto. */
+static bool mi_tts_begin(int i)
+{
+    mi_tts_drop();
+    if (!s_turn.texts || !muse_settings_speaker_on() || !mi_tts_enabled()) {
+        return false;
+    }
+    const char *text = s_turn.texts + i * TEXT_MAX;
+    size_t len = strnlen(text, TEXT_MAX - 1);
+    s_mi_job = mi_tts_start(text, len);
+    if (!s_mi_job) {
+        return false;
+    }
+    s_mi_msg = i;
+    msg_t &m = s_turn.msgs[i];
+    m.tts = TTS_ACTIVE;
+    s_turn.tts_msg = i;
+    s_turn.silent = false;
+    m.pcm_start = s_turn.pcm_out;
+    m.pcm_frames = 0;
+    s_turn.mp3_len = 0;
+    s_turn.mp3_ended = false;
+    s_turn.kbps = 0;
+    s_turn.down_rate = 0;
+    mp3dec_init(&s_turn.dec);
+    return true;
+}
+
+/* Pasa a decode() el MP3 que haya llegado. */
+static void mi_tts_pump(void)
+{
+    if (!s_mi_job) {
+        return;
+    }
+    if (s_turn.tts_msg != s_mi_msg || s_turn.silent || s_turn.mp3_ended) {
+        mi_tts_drop();   /* turno cancelado, otro mensaje o ya terminó */
+        return;
+    }
+    mi_tts_state_t st;
+    size_t got = mi_tts_read(s_mi_job, s_turn.mp3 + s_turn.mp3_len, MP3_BUF - s_turn.mp3_len, &st);
+    if (got) {
+        mark(M_MP3);
+        s_turn.mp3_len += got;
+    }
+    if (st == MI_TTS_DONE) {
+        s_turn.mp3_ended = true;   /* decode() drena lo que queda y cierra el mensaje */
+        mi_tts_drop();
+    } else if (st == MI_TTS_FAILED) {
+        msg_t &m = s_turn.msgs[s_turn.tts_msg];
+        if (s_turn.pcm_out == m.pcm_start && !s_turn.mp3_len) {
+            /* Nada sonó: como sin voz, el texto al ritmo de lectura. */
+            m.pcm_frames = (uint32_t)(m.len * MIC_RATE / TEXT_CHARS_PER_S);
+            s_turn.silent = true;
+        } else {
+            s_turn.mp3_ended = true;   /* que suene lo que alcanzó a llegar */
+        }
+        mi_tts_drop();
+    }
+}
+#endif
+
 static void start_tts(void)
 {
+#if CONFIG_MI_TTS_ENABLE
+    mi_tts_pump();
+#endif
     if (s_turn.tts_msg >= 0) {
         return;
     }
@@ -2609,6 +2691,13 @@ static void start_tts(void)
          * end. decode() plays it at the speaker's volume, captions following,
          * and finishes the message once it's drained.
          */
+#if CONFIG_MI_TTS_ENABLE
+        if (mi_tts_begin(i)) {
+            ESP_LOGI(TAG, "speaking message %s (%u chars) via mi_tts", m.id, (unsigned)m.len);
+            show_reply_start(m);
+            return;
+        }
+#endif
         m.pcm_start = s_turn.pcm_out;
         /* Paced to the text kept: a reply longer than CAPTION_TEXT shows what
          * was kept at reading pace, not stretched over the whole reply's time

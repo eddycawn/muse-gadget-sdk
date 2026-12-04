@@ -1,0 +1,41 @@
+menu "mi-gadget: voz de las respuestas (TTS local)"
+
+    config MI_TTS_ENABLE
+        bool "Leer en voz alta las respuestas de Muse con un servidor TTS local"
+        depends on SPIRAM
+        default n
+        help
+            Manda el texto de cada respuesta a un servidor HTTP de la red local
+            (tools/mi-gadget/tts_server.py, Edge TTS) y reproduce el MP3 que
+            devuelve. Si el servidor no responde, la respuesta se muestra en
+            texto como siempre.
+
+    if MI_TTS_ENABLE
+
+    config MI_TTS_URL
+        string "URL del servidor TTS"
+        default ""
+        help
+            Por ejemplo http://192.168.1.50:5002/tts (la IP de tu Mac). Va en
+            esp32/sdkconfig.secrets (ignorado por git): es una IP de tu red.
+
+    config MI_TTS_VOICE
+        string "Voz de Edge TTS"
+        default "es-MX-DaliaNeural"
+        help
+            Lista completa: tools/mi-gadget/.venv/bin/edge-tts --list-voices.
+
+    config MI_TTS_TOKEN
+        string "Token compartido con el servidor"
+        default ""
+        help
+            Se manda en la cabecera X-TTS-Token. Va en esp32/sdkconfig.secrets.
+
+    config MI_TTS_TIMEOUT_MS
+        int "Tiempo máximo sin datos del servidor (ms)"
+        range 1000 30000
+        default 8000
+
+    endif
+
+endmenu
